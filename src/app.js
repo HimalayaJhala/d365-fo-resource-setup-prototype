@@ -62,7 +62,10 @@ const nm = () => S.emp ? `${S.emp.first} ${S.emp.last}`.trim() : `${R.first} ${R
 const ini = n => n.split(/\s+/).filter(Boolean).map(p => p[0]).slice(0, 2).join("").toUpperCase();
 const getP = p => p.split(".").reduce((o, k) => o == null ? o : o[k], S);
 const setP = (p, v) => { const ks = p.split("."), last = ks.pop(); const o = ks.reduce((o, k) => o[k], S); o[last] = v; };
-const parseD = s => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(s).trim()); return m ? new Date(+m[3], +m[1] - 1, +m[2]) : null; };
+const parseD = s => { /* accepts M/D/YYYY with / - or . separators, 2-digit years, and YYYY-MM-DD */
+  const t = String(s).trim(); let m = /^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/.exec(t), y, mo, d;
+  if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; } else { m = /^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2}|\d{4})$/.exec(t); if (!m) return null; mo = +m[1]; d = +m[2]; y = +m[3]; if (y < 100) y += 2000; }
+  const dt = new Date(y, mo - 1, d); return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d ? dt : null; };
 let busyT; function busy(ms = 500) { const b = $("#busy"); b.classList.add("on"); clearTimeout(busyT); busyT = setTimeout(() => b.classList.remove("on"), ms); }
 function toast(html, ms = 2600) { const t = document.createElement("div"); t.className = "toast"; t.innerHTML = html; document.body.appendChild(t); setTimeout(() => t.remove(), ms); }
 

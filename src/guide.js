@@ -172,7 +172,7 @@ const ALLCHK = STEPS.flatMap(s => s.chk || []);
 const FLOWPOS = STEPS.map((s, k) => ({ n: STEPS.slice(0, k + 1).filter(x => x.f === s.f).length, of: STEPS.filter(x => x.f === s.f).length }));
 
 /* ---------- engine ---------- */
-let gBackNav = false, gSig = "", gEnteredDone = false, gAdvT = null, gLastStep = -1, gScrolledFor = "";
+let gNudge = "", gBackNav = false, gSig = "", gEnteredDone = false, gAdvT = null, gLastStep = -1, gScrolledFor = "";
 const ring = document.createElement("div"); ring.className = "wb-ring"; ring.hidden = true; document.body.appendChild(ring);
 const visible = el => { if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight; };
 const findG = g => { if (!g) return null; return [...document.querySelectorAll(`[data-g="${g}"]`)].find(e => e.getBoundingClientRect().width > 0) || null; };
@@ -191,11 +191,12 @@ function gTick(force) {
     return; }
   if (S.paused) { ring.hidden = true; if (!root.querySelector(".wb-resume")) { const s = STEPS[S.step], p = FLOWPOS[S.step]; root.innerHTML = `<button class="wb-resume" data-gd="resume">Resume flow <span>${esc(FL[s.f])} · ${p.n}/${p.of}</span></button>`; wire(); } return; }
   const s = STEPS[S.step];
-  if (gLastStep !== S.step) { gLastStep = S.step; gEnteredDone = gBackNav && s.kind === "click" && !!s.done(); gBackNav = false; clearTimeout(gAdvT); gAdvT = null; gScrolledFor = ""; }
+  if (gLastStep !== S.step) { gLastStep = S.step; gEnteredDone = gBackNav && s.kind === "click" && !!s.done(); gBackNav = false; gNudge = ""; clearTimeout(gAdvT); gAdvT = null; gScrolledFor = ""; }
   const st = stepState(s);
   if (s.kind === "click" && st.ok && !gEnteredDone && !gAdvT) gAdvT = setTimeout(() => { gAdvT = null; if (STEPS[S.step] === s && s.done()) next(); }, 550);
   const at = s.at ? s.at() : {}, el = findG(at.g), lost = !!(s.at && at.g && !el);
-  const sig = [S.step, st.ok, st.m, lost, S.req].join("|");
+  if (st.ok || st.bad) gNudge = "";
+  const sig = [S.step, st.ok, st.m, lost, S.req, gNudge].join("|");
   if (force || sig !== gSig || !root.querySelector(".wb:not(.big)")) { gSig = sig; root.innerHTML = balloonHtml(s, st, lost) + (S.req ? reqHtml() : ""); wire(); }
   if (el && !visible(el) && gScrolledFor !== at.g) { gScrolledFor = at.g; el.scrollIntoView({ block: "center", inline: "nearest" }); }
   placeBalloon(el && visible(el) ? el.getBoundingClientRect() : null);
@@ -219,6 +220,7 @@ function placeBalloon(r) {
 function balloonHtml(s, st, lost) {
   const p = FLOWPOS[S.step];
   const status = st.bad ? `<div class="wb-st err">⚠ <span>${esc(st.m)}</span></div>`
+    : gNudge ? `<div class="wb-st err">⚠ <span>${esc(gNudge)}</span></div>`
     : s.kind === "input" && st.ok && st.m ? `<div class="wb-st ok">✓ <span>${esc(st.m)}</span></div>`
     : lost ? `<div class="wb-st lost">This element isn't on the current screen.</div>` : "";
   const chk = s.chk ? `<div class="wb-chk">${s.chk.map(([t, l]) => `<div><em>${t === "rule" ? "Rule" : t === "verify" ? "Check" : "Decision"}</em>${esc(l)}</div>`).join("")}</div>` : "";
@@ -226,7 +228,7 @@ function balloonHtml(s, st, lost) {
   return `<div class="wb pc" role="dialog" aria-label="Guided flow step"><i class="wb-car"></i>
   <div class="wb-h"><span>${p.n}/${p.of}</span>${s.a ? `<span class="wb-a" title="Mechanical step: can be automated">A</span>` : ""}<span class="fl">${esc(FL[s.f])}</span><span class="sp"></span><button class="wb-x" data-gd="pause" aria-label="Pause the flow">×</button></div>
   <div class="wb-b"><div class="wb-t">${s.t}</div><div class="wb-s">${s.say}</div>${status}${chk}</div>
-  ${showNext ? `<div class="wb-f"><button class="wb-next" data-gd="next" ${st.ok ? "" : "disabled"}>${S.step === STEPS.length - 1 ? "Done" : "Next"}</button></div>` : `<div class="wb-pad"></div>`}</div>`;
+  ${showNext ? `<div class="wb-f"><button class="wb-next ${st.ok ? "" : "dim"}" data-gd="next">${S.step === STEPS.length - 1 ? "Done" : "Next"}</button></div>` : `<div class="wb-pad"></div>`}</div>`;
 }
 function reqHtml() {
   const row = (k, v) => `<span>${k}</span><span>${esc(v)}</span>`;
@@ -253,6 +255,10 @@ function summaryHtml() {
   <div class="wb-btns"><button class="wb-link" data-gd="explore">Explore the screens</button><button class="wb-next" data-gd="restart">Restart</button></div></div></div>`;
 }
 function next() { const s = STEPS[S.step]; if (!s) return; (s.chk || []).forEach(c => { if (!S.passed.includes(c[1])) S.passed.push(c[1]); }); S.step++; persist(); gTick(true); }
+function nudge(m) {
+  const s = STEPS[S.step]; gNudge = m || (s.kind === "input" ? "Enter the value shown above first, then click Next." : "Do the action shown above first.");
+  gTick(true); const b = $("#gd-root .wb:not(.big)"); if (b) { b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake"); }
+}
 function back() { S.step = Math.max(0, S.step - 1); gLastStep = -1; gBackNav = true; persist(); gTick(true); }
 async function doIt() {
   const s = STEPS[S.step]; if (!s) return;
@@ -268,7 +274,7 @@ function wire() {
   root.querySelectorAll("[data-gd]").forEach(b => b.onclick = e => { e.stopPropagation(); const k = b.dataset.gd;
     if (k === "start") { S.started = true; S.req = false; persist(); root.innerHTML = ""; gTick(true); }
     else if (k === "req") { S.req = !S.req; persist(); root.innerHTML = ""; gTick(true); }
-    else if (k === "next") next();
+    else if (k === "next") { const s = STEPS[S.step], st = s && stepState(s); if (!s || st.ok) next(); else nudge(st.m); }
     else if (k === "pause") { S.paused = true; persist(); root.innerHTML = ""; gTick(true); }
     else if (k === "resume") { S.paused = false; persist(); root.innerHTML = ""; gTick(true); }
     else if (k === "restart") { resetAll(); root.innerHTML = ""; gTick(true); }
