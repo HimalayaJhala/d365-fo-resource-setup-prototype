@@ -16,7 +16,7 @@ python3 -m http.server 8000
 
 ## The walkthrough
 
-There are 13 guided flows, one per SOP section, with 91 steps between them. They cover all 23 SOP checks: 9 rules, 8 checks and 6 decisions. Each step is a navy balloon attached to the element it describes. The balloon shows the step number within its flow, the instruction and the value to use, and any rule, check or decision that applies. The wording is explicit enough for an AI agent to follow.
+There are 13 guided flows, one per SOP section, with 91 steps between them. They cover all 23 SOP checks: 9 rules, 8 checks and 6 decisions. Each step is a navy balloon attached to the element it describes. The balloon shows the overall step number (1/91 to 91/91), the flow name, the instruction and the value to use, and any rule, check or decision that applies. The wording is explicit enough for an AI agent to follow.
 
 | # | Flow | Steps | Where |
 |---|---|---|---|
