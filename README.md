@@ -36,6 +36,8 @@ There are 13 guided flows, one per SOP section, with 91 steps between them. They
 
 To start, click **Start guided flow** next to **Finance and Operations** in the top bar. The same button changes to **Resume guided flow** after a pause, and to **Restart guided flow** when the walkthrough is finished.
 
+**Hide flow** next to it turns the guide off: no balloons, no highlights and no automated steps, so the app behaves like the plain invoice prototype. Click **Show flow** to turn it back on. The flow then continues from wherever the screens are.
+
 How the balloons work:
 
 - A bold **A** next to the step number marks a mechanical step, such as opening a menu, a tab or a dialog, or clicking Save. These need no judgement and can be automated. 55 of the 91 steps are marked A.
@@ -60,6 +62,10 @@ Every clickable element and field has a unique, stable `id` in the form `<scope>
 | Next in a flow balloon | `#dap--next` |
 
 The navigation pane opens with every section collapsed, and each module's flyout opens with all groups collapsed. Both reset every time the pane opens.
+
+## Happy-path data sheet
+
+`happy-path-data.xlsx` and `happy-path-data.csv` hold every value used in the happy path on one line: 45 attributes, one column each. The **Field map** tab of the workbook lists each attribute's value, system, screen, field, flow step numbers and source. To regenerate both files after changing the `R` object in `src/app.js`, run `python3 export_happy_path.py`.
 
 ## Resetting
 

@@ -82,3 +82,5 @@
 .btn.pri[aria-disabled="true"]{background:#F0F0F0;border-color:#E0E0E0;color:var(--dis)}
 .rs .arrows button[aria-disabled="true"]{color:#BDBDBD}
 .ctl.r input{cursor:text}
+.gl-tog{margin-left:8px;background:transparent;box-shadow:0 0 0 1px rgba(255,255,255,.45);padding:0 12px}
+.gl-tog[aria-pressed="true"]{background:#fff;color:var(--wb)}

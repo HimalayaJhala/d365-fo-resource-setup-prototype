@@ -752,6 +752,8 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;whit
 .btn.pri[aria-disabled="true"]{background:#F0F0F0;border-color:#E0E0E0;color:var(--dis)}
 .rs .arrows button[aria-disabled="true"]{color:#BDBDBD}
 .ctl.r input{cursor:text}
+.gl-tog{margin-left:8px;background:transparent;box-shadow:0 0 0 1px rgba(255,255,255,.45);padding:0 12px}
+.gl-tog[aria-pressed="true"]{background:#fff;color:var(--wb)}
 </style>
 <script language='javascript' async='true' type='text/javascript' src='https://cdn.whatfix.com/prod/e7817f15-91df-440e-906c-959e507b7b6d/embed/embed.nocache.js'></script>
 </head>
@@ -764,6 +766,7 @@ table.g{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;whit
     <button class="waffle" id="tb-waffle" data-g="tb-waffle" data-a="waffle" aria-label="App launcher"><svg class="i"><use href="#i-grid_dots"/></svg></button>
     <div class="brand" id="brand" title="Triple-click to reset the demo">Finance and Operations</div>
     <button class="gl-btn" id="gl-start" data-g="gl-start" title="Guided flow: set up a service resource in F&amp;O and CE"><span class="gl-play">▶</span><span id="gl-label">Start guided flow</span></button>
+    <button class="gl-btn gl-tog" id="gl-flow-toggle" data-g="gl-flow-toggle" aria-pressed="false" title="Hide or show the guided flow (balloons, highlights and auto steps)"><span id="gl-tog-label">Hide flow</span></button>
     <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
     <div class="topright">
       <span class="proto" id="proto" title="Clickable prototype with synthetic data. Double-click to reset.">Prototype</span>
@@ -1385,9 +1388,9 @@ stampIds();
    initial state, any automated step stops, and a flow that was running starts
    again from step 1. */
 function goHome(label) {
-  const wasRunning = S.started && S.step < STEPS.length && !S.paused;
+  const wasRunning = S.started && S.step < STEPS.length && !S.paused && !S.hideFlow;
   gRun++; clearTimeout(gAdvT); gAdvT = null; gLastStep = -1; gNudge = ""; gLostAt = 0; gBackNav = false;
-  S = fresh(); closeNav(); closePops(); AREAM = false;
+  const hide = !!S.hideFlow; S = fresh(); S.hideFlow = hide; closeNav(); closePops(); AREAM = false;
   if (wasRunning) S.started = true;
   persist(); $("#gd-root").innerHTML = ""; busy(); render();
   toast(label ? `${esc(String(label).trim().slice(0, 40))} has no screen in this prototype. Back to home: everything was reset${wasRunning ? " and the flow restarted" : ""}.`
@@ -1426,7 +1429,7 @@ document.addEventListener("change", e => { const lkc = e.target.matches && e.tar
 /* reset */
 let clicks = 0, clickT; $("#brand").onclick = () => { clicks++; clearTimeout(clickT); clickT = setTimeout(() => clicks = 0, 600); if (clicks >= 3) { clicks = 0; resetAll(); } };
 $("#proto").ondblclick = () => { if (confirm("Reset the prototype and restart the guide?")) resetAll(); };
-function resetAll() { gRun++; clearTimeout(gAdvT); gAdvT = null; gLastStep = -1; gNudge = ""; gLostAt = 0; S = fresh(); closeNav(); closePops(); AREAM = false; persist(); $("#gd-root").innerHTML = ""; render(); }
+function resetAll() { gRun++; clearTimeout(gAdvT); gAdvT = null; gLastStep = -1; gNudge = ""; gLostAt = 0; const hide = !!S.hideFlow; S = fresh(); S.hideFlow = hide; closeNav(); closePops(); AREAM = false; persist(); $("#gd-root").innerHTML = ""; render(); }
 
 /* calendar on the home page */
 (function () { const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]; const m = 11, y = 2026, first = new Date(y, m, 1).getDay(), days = 31;
@@ -1624,6 +1627,7 @@ function stepState(s) {
 function gTick(force) {
   const root = $("#gd-root");
   updateLauncher();
+  if (S.hideFlow) { ring.hidden = true; clearTimeout(gAdvT); gAdvT = null; if (root.innerHTML) root.innerHTML = ""; return; }
   if (!S.started) { ring.hidden = true; if (S.req) { if (!root.querySelector(".wb-req")) { root.innerHTML = reqHtml(); wire(); } } else if (root.innerHTML) root.innerHTML = ""; return; }
   if (S.step >= STEPS.length) { ring.hidden = true;
     if (S.explore) { if (!root.querySelector(".wb-resume")) { root.innerHTML = `<button class="wb-resume" data-gd="reopen">Walkthrough complete <span>Show summary</span></button>`; wire(); } }
@@ -1736,7 +1740,8 @@ function wire() {
 function updateLauncher() {
   const b = $("#gl-start"), l = $("#gl-label"); if (!b) return;
   const running = S.started && !S.paused && S.step < STEPS.length;
-  b.hidden = running;
+  b.hidden = running || !!S.hideFlow;
+  const tg = $("#gl-flow-toggle"); if (tg) { tg.setAttribute("aria-pressed", S.hideFlow ? "true" : "false"); $("#gl-tog-label").textContent = S.hideFlow ? "Show flow" : "Hide flow"; }
   l.textContent = !S.started ? "Start guided flow" : S.step >= STEPS.length ? "Restart guided flow" : "Resume guided flow";
 }
 $("#gl-start").onclick = e => {
@@ -1746,16 +1751,23 @@ $("#gl-start").onclick = e => {
   $("#gd-root").innerHTML = ""; gTick(true);
 };
 
+/* Hide flow / Show flow: while hidden, nothing from the guide shows or plays.
+   The app works on its own, like the first (invoice) prototype. */
+$("#gl-flow-toggle").onclick = e => {
+  e.stopPropagation(); gRun++; clearTimeout(gAdvT); gAdvT = null; gLastStep = -1;
+  S.hideFlow = !S.hideFlow; persist(); $("#gd-root").innerHTML = ""; gTick(true);
+};
+
 /* keyboard: Enter in a field = Next; Alt+→ = do this step (presenter); Alt+← = previous step */
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") { closePops(); gTick(); }
-  if (!S.started || S.paused || S.step >= STEPS.length) return;
+  if (S.hideFlow || !S.started || S.paused || S.step >= STEPS.length) return;
   const s = STEPS[S.step];
   if (e.key === "Enter" && e.target.matches("[data-f]") && s.kind === "input" && stepState(s).ok) next();
   if (e.altKey && e.key === "ArrowRight") { e.preventDefault(); doIt(); }
   if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); back(); }
 });
-setInterval(() => { if (S.started && S.step < STEPS.length && !S.explore && !S.paused) gTick(); }, 250);
+setInterval(() => { if (!S.hideFlow && S.started && S.step < STEPS.length && !S.explore && !S.paused) gTick(); }, 250);
 addEventListener("resize", () => gTick());
 document.addEventListener("scroll", () => gTick(), true);
 

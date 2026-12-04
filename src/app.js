@@ -558,9 +558,9 @@ stampIds();
    initial state, any automated step stops, and a flow that was running starts
    again from step 1. */
 function goHome(label) {
-  const wasRunning = S.started && S.step < STEPS.length && !S.paused;
+  const wasRunning = S.started && S.step < STEPS.length && !S.paused && !S.hideFlow;
   gRun++; clearTimeout(gAdvT); gAdvT = null; gLastStep = -1; gNudge = ""; gLostAt = 0; gBackNav = false;
-  S = fresh(); closeNav(); closePops(); AREAM = false;
+  const hide = !!S.hideFlow; S = fresh(); S.hideFlow = hide; closeNav(); closePops(); AREAM = false;
   if (wasRunning) S.started = true;
   persist(); $("#gd-root").innerHTML = ""; busy(); render();
   toast(label ? `${esc(String(label).trim().slice(0, 40))} has no screen in this prototype. Back to home: everything was reset${wasRunning ? " and the flow restarted" : ""}.`
@@ -599,7 +599,7 @@ document.addEventListener("change", e => { const lkc = e.target.matches && e.tar
 /* reset */
 let clicks = 0, clickT; $("#brand").onclick = () => { clicks++; clearTimeout(clickT); clickT = setTimeout(() => clicks = 0, 600); if (clicks >= 3) { clicks = 0; resetAll(); } };
 $("#proto").ondblclick = () => { if (confirm("Reset the prototype and restart the guide?")) resetAll(); };
-function resetAll() { gRun++; clearTimeout(gAdvT); gAdvT = null; gLastStep = -1; gNudge = ""; gLostAt = 0; S = fresh(); closeNav(); closePops(); AREAM = false; persist(); $("#gd-root").innerHTML = ""; render(); }
+function resetAll() { gRun++; clearTimeout(gAdvT); gAdvT = null; gLastStep = -1; gNudge = ""; gLostAt = 0; const hide = !!S.hideFlow; S = fresh(); S.hideFlow = hide; closeNav(); closePops(); AREAM = false; persist(); $("#gd-root").innerHTML = ""; render(); }
 
 /* calendar on the home page */
 (function () { const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]; const m = 11, y = 2026, first = new Date(y, m, 1).getDay(), days = 31;

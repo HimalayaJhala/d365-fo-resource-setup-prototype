@@ -186,6 +186,7 @@ function stepState(s) {
 function gTick(force) {
   const root = $("#gd-root");
   updateLauncher();
+  if (S.hideFlow) { ring.hidden = true; clearTimeout(gAdvT); gAdvT = null; if (root.innerHTML) root.innerHTML = ""; return; }
   if (!S.started) { ring.hidden = true; if (S.req) { if (!root.querySelector(".wb-req")) { root.innerHTML = reqHtml(); wire(); } } else if (root.innerHTML) root.innerHTML = ""; return; }
   if (S.step >= STEPS.length) { ring.hidden = true;
     if (S.explore) { if (!root.querySelector(".wb-resume")) { root.innerHTML = `<button class="wb-resume" data-gd="reopen">Walkthrough complete <span>Show summary</span></button>`; wire(); } }
@@ -298,7 +299,8 @@ function wire() {
 function updateLauncher() {
   const b = $("#gl-start"), l = $("#gl-label"); if (!b) return;
   const running = S.started && !S.paused && S.step < STEPS.length;
-  b.hidden = running;
+  b.hidden = running || !!S.hideFlow;
+  const tg = $("#gl-flow-toggle"); if (tg) { tg.setAttribute("aria-pressed", S.hideFlow ? "true" : "false"); $("#gl-tog-label").textContent = S.hideFlow ? "Show flow" : "Hide flow"; }
   l.textContent = !S.started ? "Start guided flow" : S.step >= STEPS.length ? "Restart guided flow" : "Resume guided flow";
 }
 $("#gl-start").onclick = e => {
@@ -308,16 +310,23 @@ $("#gl-start").onclick = e => {
   $("#gd-root").innerHTML = ""; gTick(true);
 };
 
+/* Hide flow / Show flow: while hidden, nothing from the guide shows or plays.
+   The app works on its own, like the first (invoice) prototype. */
+$("#gl-flow-toggle").onclick = e => {
+  e.stopPropagation(); gRun++; clearTimeout(gAdvT); gAdvT = null; gLastStep = -1;
+  S.hideFlow = !S.hideFlow; persist(); $("#gd-root").innerHTML = ""; gTick(true);
+};
+
 /* keyboard: Enter in a field = Next; Alt+→ = do this step (presenter); Alt+← = previous step */
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") { closePops(); gTick(); }
-  if (!S.started || S.paused || S.step >= STEPS.length) return;
+  if (S.hideFlow || !S.started || S.paused || S.step >= STEPS.length) return;
   const s = STEPS[S.step];
   if (e.key === "Enter" && e.target.matches("[data-f]") && s.kind === "input" && stepState(s).ok) next();
   if (e.altKey && e.key === "ArrowRight") { e.preventDefault(); doIt(); }
   if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); back(); }
 });
-setInterval(() => { if (S.started && S.step < STEPS.length && !S.explore && !S.paused) gTick(); }, 250);
+setInterval(() => { if (!S.hideFlow && S.started && S.step < STEPS.length && !S.explore && !S.paused) gTick(); }, 250);
 addEventListener("resize", () => gTick());
 document.addEventListener("scroll", () => gTick(), true);
 
