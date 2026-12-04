@@ -2,6 +2,8 @@
 
 A clickable prototype of the SOP *How to set up a resource in FnO and CE for Service*, with a Seek guide that walks the viewer through every click. It mimics Dynamics 365 Finance and Operations and two Dynamics 365 CE apps (Admin Management and Service Center). All data is synthetic, and only the happy path is covered.
 
+**Live:** https://himalayajhala.github.io/d365-fo-resource-setup-prototype/
+
 It's a single static `index.html`. There's no backend and nothing is sent anywhere.
 
 ## Running it
