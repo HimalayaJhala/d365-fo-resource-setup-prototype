@@ -293,3 +293,5 @@
 .rs tr.row.sel td{background:#CFE4FA}
 .rs tr.row.new td{background:#F1FAF1}
 
+.fly-kids{padding-left:16px}
+.fly-top .rlink{background:none;border:0;cursor:pointer;font-size:13px;padding:0}

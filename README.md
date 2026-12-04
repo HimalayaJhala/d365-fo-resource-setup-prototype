@@ -45,6 +45,22 @@ How the balloons work:
 - **×** pauses the flow and leaves a **Resume flow** button behind. While the flow is paused, you can do the step yourself or run your own flow. When you resume, the guide picks up from the current state.
 - Keyboard shortcuts for presenting: **Alt+→** performs the current step, **Alt+←** goes back one step, and **Enter** in a field moves to the next step.
 
+## CSS selectors
+
+Every clickable element and field has a unique, stable `id` in the form `<scope>--<name>`. The scope is the screen or overlay the element is on: `top`, `nav`, `nav-<module>`, `emps`, `emps-panel`, `reslist`, `ce-admin`, `ce-svc`, `ce-dialog`, `lookup-<field>`, `dap` and so on. The name comes from the element's role or label. Ids stay the same on every render, so they work as selectors for building flows. Examples:
+
+| Element | Selector |
+|---|---|
+| Company picker | `#tb-co` |
+| Modules section in the navigation pane | `#nav--navsec-modules` |
+| Collapse all in a module flyout | `#nav-work-order-management--fly-collapse-all` |
+| Employment start date field | `#emps-panel--employment-start-date` |
+| Hire | `#emps-panel--hire-submit` |
+| Hire and add details | `#emps-panel--hire-add` |
+| Next in a flow balloon | `#dap--next` |
+
+The navigation pane opens with every section collapsed, and each module's flyout opens with all groups collapsed. Both reset every time the pane opens.
+
 ## Resetting
 
 Triple-click **Finance and Operations** in the top bar, double-click the **Prototype** badge, or use **Restart** on the final screen. Progress is kept in local storage, so a page reload resumes where you left off.

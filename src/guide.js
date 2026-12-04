@@ -14,7 +14,9 @@ const EMP = `${R.first} ${R.last}`;
 const navAt = (mod, link, view) => () => {
   if (S.app !== "fo") return { g: WAF ? "app-fo" : "tb-waffle-ce" };
   if (!NAVO) return { g: "modbtn" };
+  if (!NAVSEC.has("Modules")) return { g: "navsec-Modules" };
   if (FLYM !== mod) return { g: "mod-" + slug(mod) };
+  for (const k of flyPath(mod, view)) if (!FLYOPEN.has(k)) return { g: "flyg-" + slug(k) };
   return { g: "lnk-" + view };
 };
 const lkAt = (key, val, g) => () => LKO === key ? { g: "lk-" + slug(val) } : { g };

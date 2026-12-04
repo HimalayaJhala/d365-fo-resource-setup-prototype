@@ -146,22 +146,47 @@ const FLY = {
   "Work order management": [["Work orders", [["All work orders"], ["Open work orders"]]], ["Setup", [["Work orders", [["Workers", "wow"], ["Workshop", "ws"], ["Work order groups"]]], ["Work order management parameters"]]]],
   "System administration": [["Users", [["Users", "users"], ["User groups"], ["Security configuration"]]], ["Setup", [["System parameters"]]]]
 };
+/* Navigation pane: every section starts collapsed, and each module's flyout
+   starts with all groups collapsed (as if "Collapse all" was clicked).
+   State resets every time the pane opens, so nothing stays expanded. */
+let NAVSEC = new Set(), FLYOPEN = new Set();
+const NAVSECS = [["Favorites", "star"], ["Recent", "history"], ["Workspaces", "board"], ["Modules", "apps_list"]];
+const WORKSPACES = ["Employee self service", "Resource management", "Work order management"];
 function openNav() {
-  NAVO = true; FLYM = null; const p = $("#navpane");
-  p.innerHTML = `<div class="navtop"><button class="navitem" data-a="navclose" aria-label="Collapse the navigation pane">${ic("navigation")}</button><button class="navpin" aria-label="Pin">${ic("pin")}</button></div>
-  <button class="navitem">${ic("home")}Home</button><button class="navitem">${ic("star")}Favorites<span class="chev">${ic("chevron_down", "i16")}</span></button><button class="navitem">${ic("history")}Recent<span class="chev">${ic("chevron_down", "i16")}</span></button><button class="navitem">${ic("board")}Workspaces<span class="chev">${ic("chevron_down", "i16")}</span></button>
-  <div class="navitem" style="cursor:default">${ic("apps_list")}Modules<span class="chev">${ic("chevron_up", "i16")}</span></div>
-  ${MODULES.map(m => `<button class="navitem mod" data-mod="${esc(m)}" data-g="mod-${slug(m)}">${esc(m)}</button>`).join("")}`;
-  requestAnimationFrame(() => { p.classList.add("on"); $("#navscrim").classList.add("on"); gTick(); });
-  p.querySelectorAll("[data-mod]").forEach(b => b.onclick = e => { e.stopPropagation(); p.querySelectorAll("[data-mod]").forEach(x => x.classList.remove("cur")); b.classList.add("cur"); openFly(b.dataset.mod); });
+  NAVO = true; FLYM = null; NAVSEC = new Set(); FLYOPEN = new Set(); $("#flyout").classList.remove("on"); drawNav();
+  requestAnimationFrame(() => { $("#navpane").classList.add("on"); $("#navscrim").classList.add("on"); gTick(); });
 }
-function openFly(mod) {
-  FLYM = mod; const f = $("#flyout");
+function drawNav() {
+  const p = $("#navpane");
+  const body = k => k === "Favorites" ? `<div class="navhint">Favorites created using the navigation pane will show up here.</div>`
+    : k === "Recent" ? `<div class="navhint">Recently visited pages will show up here.</div>`
+    : k === "Workspaces" ? WORKSPACES.map(w => `<button class="navitem mod" data-ws="${esc(w)}">${esc(w)}</button>`).join("")
+    : MODULES.map(m => `<button class="navitem mod ${FLYM === m ? "cur" : ""}" data-mod="${esc(m)}" data-g="mod-${slug(m)}">${esc(m)}</button>`).join("");
+  p.innerHTML = `<div class="navtop"><button class="navitem" data-navclose aria-label="Collapse the navigation pane">${ic("navigation")}</button><button class="navpin" aria-label="Pin">${ic("pin")}</button></div>
+  <button class="navitem" data-navhome>${ic("home")}Home</button>` +
+    NAVSECS.map(([k, i]) => { const open = NAVSEC.has(k); return `<button class="navitem" data-navsec="${k}" data-g="navsec-${k}" aria-expanded="${open}">${ic(i)}${k}<span class="chev">${ic(open ? "chevron_up" : "chevron_down", "i16")}</span></button>${open ? body(k) : ""}`; }).join("");
+  p.querySelectorAll("[data-navsec]").forEach(b => b.onclick = e => { e.stopPropagation(); const k = b.dataset.navsec; NAVSEC.has(k) ? NAVSEC.delete(k) : NAVSEC.add(k); FLYM = null; $("#flyout").classList.remove("on"); drawNav(); gTick(); });
+  p.querySelectorAll("[data-mod]").forEach(b => b.onclick = e => { e.stopPropagation(); openFly(b.dataset.mod); drawNav(); });
+  p.querySelectorAll("[data-ws]").forEach(b => b.onclick = e => { e.stopPropagation(); toast(`The ${esc(b.dataset.ws)} workspace isn’t part of this prototype. Use Modules.`); });
+  p.querySelector("[data-navclose]").onclick = e => { e.stopPropagation(); closeNav(); gTick(); };
+  p.querySelector("[data-navhome]").onclick = e => { e.stopPropagation(); show("home"); };
+}
+function flyPath(mod, view) { /* group keys that must be expanded to reach a link */
+  const walk = (items, prefix) => { for (const it of items) { if (Array.isArray(it[1])) { const key = prefix ? prefix + "/" + it[0] : it[0], r = walk(it[1], key); if (r) return [key].concat(r); } else if (it[1] === view) return []; } return null; };
+  return FLY[mod] ? walk(FLY[mod], "") || [] : [];
+}
+function openFly(mod) { FLYM = mod; FLYOPEN = new Set(); drawFly(); $("#flyout").classList.add("on"); gTick(); }
+function drawFly() {
+  const f = $("#flyout"), mod = FLYM;
+  if (!FLY[mod]) { f.innerHTML = `<div class="fly-top"><span>${esc(mod)}</span></div><div class="navhint">This module isn’t part of the prototype.</div>`; return; }
+  const keys = []; const collect = (items, prefix) => items.forEach(it => { if (Array.isArray(it[1])) { const k = prefix ? prefix + "/" + it[0] : it[0]; keys.push(k); collect(it[1], k); } }); collect(FLY[mod], "");
   const link = ([t, v]) => `<div class="fly-a ${v ? "" : "dead"}" role="button" tabindex="0" ${v ? `data-a="go" data-x="${v}" data-g="lnk-${v}"` : `data-a="dead" data-x="${esc(t)}"`}><span>${esc(t)}</span><span class="star">${ic("star", "i16")}</span></div>`;
-  const item = it => Array.isArray(it[1]) ? `<div class="fly-g">${ic("chevron_down", "i16")}${esc(it[0])}</div><div style="padding-left:16px">${it[1].map(item).join("")}</div>` : link(it);
-  f.innerHTML = FLY[mod] ? `<div class="fly-top"><span>Expand all</span><span>Collapse all</span></div>` + FLY[mod].map(([g, items]) => `<div class="fly-h">${ic("chevron_down", "i16")}${esc(g)}</div>${items.map(item).join("")}`).join("")
-    : `<div class="fly-h">${esc(mod)}</div><div class="fly-g">This module isn’t part of the prototype.</div>`;
-  f.classList.add("on"); gTick();
+  const items = (list, prefix, depth) => list.map(it => { if (!Array.isArray(it[1])) return link(it);
+    const key = prefix ? prefix + "/" + it[0] : it[0], open = FLYOPEN.has(key);
+    return `<button class="${depth ? "fly-g" : "fly-h"}" data-flyg="${esc(key)}" data-g="flyg-${slug(key)}" aria-expanded="${open}"><span class="tw">${ic(open ? "chevron_down" : "chevron_right", "i16")}</span>${esc(it[0])}</button>${open ? `<div class="fly-kids">${items(it[1], key, depth + 1)}</div>` : ""}`; }).join("");
+  f.innerHTML = `<div class="fly-top"><button class="rlink" style="color:var(--accent)" data-flyall="1" data-g="fly-expand-all">Expand all</button><button class="rlink" style="color:var(--accent)" data-flyall="0" data-g="fly-collapse-all">Collapse all</button></div>` + items(FLY[mod], "", 0);
+  f.querySelectorAll("[data-flyg]").forEach(b => b.onclick = e => { e.stopPropagation(); const k = b.dataset.flyg; FLYOPEN.has(k) ? FLYOPEN.delete(k) : FLYOPEN.add(k); drawFly(); gTick(); });
+  f.querySelectorAll("[data-flyall]").forEach(b => b.onclick = e => { e.stopPropagation(); FLYOPEN = b.dataset.flyall === "1" ? new Set(keys) : new Set(); drawFly(); gTick(); });
 }
 function closeNav() { NAVO = false; FLYM = null; $("#navpane").classList.remove("on"); $("#flyout").classList.remove("on"); $("#navscrim").classList.remove("on"); }
 $("#modbtn").onclick = e => { e.stopPropagation(); closePops(); NAVO ? closeNav() : openNav(); gTick(); };
@@ -186,7 +211,7 @@ function hireDlg() {
   <div class="sdsec"><b>Details ${ic("chevron_up", "i16")}</b><div class="sdgrid">${ro("Legal entity", S.co)}${tx("Employment start date", "hire.start", "hire-start", 1)}${lkf("Employment type", "emptype")}${ro("Personnel number", R.no)}${ro("Termination reason", "")}${ro("Worker type", "Employee")}${lkf("Employment category", "empcat")}${ro("Last date worked", "")}${lkf("Sales origin", "origin", "f-origin")}</div></div>
   <div class="sdsec"><b>Position details ${ic("chevron_up", "i16")}</b><div class="sdgrid">${lkf("Position", "pos")}${ro("Position title", "")}${ro("Assignment end", "")}${sw("Make primary", false)}${ro("Assignment start", TODAY_S)}</div></div>
   <div class="sdsec" style="border:0"><b>Onboarding checklists ${ic("chevron_up", "i16")}</b><div class="onb"><div class="box"><div><b>AVAILABLE</b>No checklists available</div></div><div style="text-align:center;color:var(--muted)">→<br>←</div><div class="box"><div><b>SELECTED</b>No checklists selected</div></div></div></div>
-  </div><div class="sdf"><button class="btn pri" data-a="hire-add">Hire</button><button class="btn" data-a="hire-add" data-g="hire-add">Hire and add details</button><button class="btn" data-a="hire-cancel">Cancel</button></div></div>`;
+  </div><div class="sdf"><button class="btn pri" data-a="hire-add" data-g="hire-submit">Hire</button><button class="btn" data-a="hire-add" data-g="hire-add">Hire and add details</button><button class="btn" data-a="hire-cancel">Cancel</button></div></div>`;
 }
 V.emp = () => {
   const e = S.emp, n = nm();
@@ -469,6 +494,7 @@ document.addEventListener("click", e => {
   if (lk) { e.stopPropagation(); if (LKO === lk.dataset.lk) closePops(); else openLookup(lk, lk.dataset.lk); gTick(); return; }
   if (!e.target.closest(".lkp,.menu,.waffle-menu")) { const had = LKO || MENU || WAF; closePops(); if (had) gTick(); }
   if (NAVO && !e.target.closest("#navpane,#flyout,#modbtn,#hamb")) closeNav();
+  if (AREAM && !e.target.closest(".ce-area")) { AREAM = false; if (S.app === "ce-svc") render(); }
   const a = e.target.closest("[data-a]");
   if (a && !a.disabled && A[a.dataset.a]) { if (a.dataset.a !== "ce-areamenu" && a.dataset.a !== "ce-area") AREAM = AREAM && false; A[a.dataset.a](a.dataset.x, a, e); }
   gTick();
@@ -477,6 +503,41 @@ document.addEventListener("input", e => {
   const f = e.target.dataset && e.target.dataset.f; if (f) { setP(f, e.target.value); persist(); gTick(); }
   if (e.target.matches("[data-sbq]")) { S.ce.sbDlg.q = e.target.value; const pos = e.target.selectionStart; render(); const i = $("[data-sbq]"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }
 });
+/* ---------- stable ids: every interactive element gets a unique, readable id ----------
+   Format: <scope>--<name>, e.g. #emps-panel--hire-add (Hire and add details),
+   #emps-panel--hire-add-hire (Hire), #top--tb-co, #nav--navsec-modules, #dap--next.
+   Ids are derived from the element's role and label, so they're the same on every render. */
+const IDSEL = 'button, a, input, select, textarea, [role="button"], [data-a], [data-lk], [data-gd], [data-mod], [data-navsec], [data-flyg], [data-flyall], [data-ws], .litem, .tn, tr.row, .ce-chk, .ftab, .radio, .sw, .tile, .rlink, .fly-a, .navitem, .sb-r, .lkp tr[data-v]';
+const idSlug = t => String(t).toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
+function idScope(el) {
+  const lk = el.closest(".lkp");
+  return el.closest("#gd-root") ? "dap" : lk ? "lookup-" + (lk.dataset.key || "") : el.closest(".menu") ? "menu" : el.closest(".waffle-menu") ? "apps"
+    : el.closest("#navpane") ? "nav" : el.closest("#flyout") ? "nav-" + idSlug(FLYM || "flyout") : el.closest(".ce-scrim,.ce-qc") ? "ce-dialog"
+    : el.closest("#ce") ? S.app : el.closest(".sdlg") ? S.v + "-panel" : el.closest("#v-page") ? S.v : el.closest("#v-home") ? "home"
+    : el.closest(".top") ? "top" : el.closest(".rail,.rrail") ? "rail" : "page";
+}
+function idName(el) {
+  const d = el.dataset;
+  if (d.g) return d.g; if (d.gd) return d.gd; if (d.lk) return "field-" + d.lk; if (d.navsec) return "navsec-" + d.navsec; if (d.flyg) return "group-" + d.flyg;
+  if (d.flyall) return d.flyall === "1" ? "expand-all" : "collapse-all"; if (d.mod) return "module-" + d.mod; if (d.ws) return "workspace-" + d.ws; if (d.v) return d.v;
+  if (d.a && d.x) return d.a + "-" + d.x;
+  const lab = el.matches("input,select,textarea,.sw") && el.closest(".fld") && el.closest(".fld").querySelector("label");
+  if (lab) return lab.textContent + (el.matches(".sw") ? " toggle" : "");
+  const t = String(el.getAttribute("aria-label") || el.getAttribute("title") || (el.matches("input,select,textarea") ? (d.f || el.placeholder || "input") : el.textContent) || el.tagName).trim().replace(/\s+/g, " ").slice(0, 40);
+  return d.a && !idSlug(d.a).includes(idSlug(t)) ? d.a + "-" + t : d.a || t;
+}
+function stampIds() {
+  document.body.querySelectorAll(IDSEL).forEach(el => {
+    if (el.id && !el.hasAttribute("data-autoid")) return;
+    const base = idSlug(idScope(el)) + "--" + idSlug(idName(el)); let id = base, n = 2;
+    while (true) { const o = document.getElementById(id); if (!o || o === el) break; id = base + "-" + n++; }
+    if (el.id !== id) { el.id = id; el.setAttribute("data-autoid", ""); }
+  });
+}
+let stampQ = false;
+new MutationObserver(() => { if (stampQ) return; stampQ = true; queueMicrotask(() => { stampQ = false; stampIds(); }); }).observe(document.body, { childList: true, subtree: true });
+stampIds();
+
 /* reset */
 let clicks = 0, clickT; $("#brand").onclick = () => { clicks++; clearTimeout(clickT); clickT = setTimeout(() => clicks = 0, 600); if (clicks >= 3) { clicks = 0; resetAll(); } };
 $("#proto").ondblclick = () => { if (confirm("Reset the prototype and restart the guide?")) resetAll(); };
