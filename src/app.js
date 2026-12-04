@@ -72,13 +72,13 @@ function toast(html, ms = 2600) { const t = document.createElement("div"); t.cla
 /* field builders (F&O) */
 const g_ = g => g ? ` data-g="${g}"` : "";
 const fld = (label, inner, req) => `<div class="fld"><label class="${req ? "req" : ""}">${label}</label>${inner}</div>`;
-const ro = (label, val, g, lnk) => fld(label, `<div class="ctl r ${lnk ? "lnkv" : ""}"${g_(g)}><input readonly tabindex="-1" value="${esc(val)}"></div>`);
+const ro = (label, val, g, lnk) => fld(label, `<div class="ctl r ${lnk ? "lnkv" : ""}"${g_(g)}><input value="${esc(val)}"></div>`);
 const tx = (label, path, g, req) => fld(label, `<div class="ctl w"${g_(g)}><input data-f="${path}" value="${esc(getP(path))}" autocomplete="off"></div>`, req);
-const lkf = (label, key, g, req) => fld(label, `<div class="ctl w lk ${LK[key].bad && LK[key].bad() ? "bad" : ""}" data-lk="${key}"${g_(g || "f-" + key)}><input readonly value="${esc(LK[key].get())}"><span class="dd">${ic("chevron_down", "i16")}</span></div>`, req);
+const lkf = (label, key, g, req) => fld(label, `<div class="ctl w lk ${LK[key].bad && LK[key].bad() ? "bad" : ""}" data-lk="${key}"${g_(g || "f-" + key)}><input value="${esc(LK[key].get())}"><span class="dd">${ic("chevron_down", "i16")}</span></div>`, req);
 const sw = (label, on, a, g) => fld(label, `<button class="sw ${on ? "on" : ""}" ${a ? `data-a="${a}"` : ""}${g_(g)}><i></i>${on ? "Yes" : "No"}</button>`);
 const ftb = (title, body, { closed, sum, g } = {}) => `<section class="ftb ${closed ? "closed" : ""}"${g_(g)}><button class="ftb-h" data-a="ftb">${title}<span class="sum">${sum || ""}</span>${ic("chevron_up", "i16")}</button><div class="ftb-b">${body}</div></section>`;
 const fg = (h, inner, cls = "") => `<div class="fg ${cls}">${h ? `<h4>${h}</h4>` : ""}${inner}</div>`;
-const ab = (label, a, o = {}) => `<button class="abtn" ${a ? `data-a="${a}"` : ""} ${o.x != null ? `data-x="${esc(o.x)}"` : ""}${g_(o.g)} ${o.dis ? "disabled" : ""}>${o.icon ? ic(o.icon) : ""}${label}</button>`;
+const ab = (label, a, o = {}) => `<button class="abtn" ${a ? `data-a="${a}"` : ""} ${o.x != null ? `data-x="${esc(o.x)}"` : ""}${g_(o.g)} ${o.dis ? 'aria-disabled="true"' : ""}>${o.icon ? ic(o.icon) : ""}${label}</button>`;
 const tabb = (label, key) => `<button class="abtn tab ${S.ribbon === key ? "open" : ""}" data-a="ribbon" data-x="${key}"${g_("tab-" + key)}>${label}</button>`;
 const RIGHT = `<div class="aright"><button class="abtn" aria-label="Power Apps">${ic("diamond")}</button><button class="abtn" aria-label="Office">${ic("document_one_page")}</button><button class="abtn" aria-label="Attachments">${ic("attach")}<span class="badge">0</span></button><button class="abtn" data-a="refresh" aria-label="Refresh">${ic("arrow_clockwise")}</button><button class="abtn" aria-label="Open in new window">${ic("open")}</button></div>`;
 const apane = inner => `<div class="apane" role="toolbar"><button class="abtn ico" data-a="back" data-g="back" aria-label="Back">${ic("arrow_left")}</button><button class="abtn ico" aria-label="Menu">${ic("line_horizontal_3")}</button>${inner}<button class="abtn ico" aria-label="Search actions">${ic("search")}</button>${RIGHT}</div>`;
@@ -116,11 +116,19 @@ function place(pop, anchor) {
   const r = anchor.getBoundingClientRect(); pop.style.left = Math.max(4, Math.min(r.left, innerWidth - pop.offsetWidth - 8)) + "px";
   const below = r.bottom + 2, h = pop.offsetHeight; pop.style.top = (below + h > innerHeight - 8 && r.top - h - 2 > 0 ? r.top - h - 2 : below) + "px";
 }
+const LK_BYCODE = new Set(["resworker", "wowworker", "person"]);
+const lkVal = (key, r) => r[LK_BYCODE.has(key) ? 1 : 0];
+let LKDRAW = null;
+function lkCommit(key, text) { /* typed value: select the row whose code or name matches */
+  const L = LK[key], q = String(text).trim().toLowerCase(); if (!q) return false;
+  const rows = L.rows(), hit = rows.find(r => r.some(c => String(c).toLowerCase() === q)) || (rows.filter(r => r.join(" ").toLowerCase().includes(q)).length === 1 ? rows.find(r => r.join(" ").toLowerCase().includes(q)) : null);
+  if (!hit) return false; L.set(lkVal(key, hit)); closePops(); busy(300); render(); return true;
+}
 function openLookup(anchor, key) {
   closePops(); const L = LK[key]; LKO = key;
   const pop = document.createElement("div"); pop.className = "lkp"; pop.dataset.key = key;
   const cur = L.get();
-  const draw = q => { const rows = L.rows().filter(r => !q || r.join(" ").toLowerCase().includes(q.toLowerCase()));
+  const draw = LKDRAW = q => { const rows = L.rows().filter(r => !q || r.join(" ").toLowerCase().includes(q.toLowerCase()));
     pop.querySelector(".lkt").innerHTML = `<table><tr>${L.cols.map(c => `<th>${c}</th>`).join("")}</tr>${rows.map(r => `<tr data-v="${esc(r[key === "resworker" || key === "wowworker" || key === "person" ? 1 : 0])}" data-g="lk-${slug(r[key === "resworker" || key === "wowworker" || key === "person" ? 1 : 0])}" class="${r[0] === cur ? "cur" : ""}">${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table>`;
     pop.querySelectorAll("tr[data-v]").forEach(tr => tr.onclick = e => { e.stopPropagation(); L.set(tr.dataset.v); closePops(); busy(300); render(); }); };
   pop.innerHTML = `<div class="lkf"><input placeholder="Filter" aria-label="Filter"></div><div class="lkt"></div>`;
@@ -248,8 +256,8 @@ V.reslist = () => {
 function resDlg() {
   const w = S.resNew.worker, name = w ? (people().find(p => p[1] === w) || [""])[0] : "";
   return `<div class="sdscrim"></div><div class="sdlg narrow" role="dialog" aria-label="New resource"><div class="sdh"><div class="cap">Standard view ${ic("chevron_down", "i16")}</div><h2>New resource</h2></div><div class="sdb">
-  ${fld("Worker", `<div class="ctl w lk" data-lk="resworker" data-g="f-resworker"><input readonly value="${esc(name)}"><span class="dd">${ic("chevron_down", "i16")}</span></div>`, 1)}${ro("Resource name", name)}${lkf("Position", "posres")}${lkf("Period code", "period")}
-  </div><div class="sdf"><button class="btn pri" data-a="res-create" data-g="res-create" ${w ? "" : "disabled"}>Create</button><button class="btn" data-a="res-cancel">Cancel</button></div></div>`;
+  ${fld("Worker", `<div class="ctl w lk" data-lk="resworker" data-g="f-resworker"><input value="${esc(name)}"><span class="dd">${ic("chevron_down", "i16")}</span></div>`, 1)}${ro("Resource name", name)}${lkf("Position", "posres")}${lkf("Period code", "period")}
+  </div><div class="sdf"><button class="btn pri" data-a="res-create" data-g="res-create" ${w ? "" : 'aria-disabled="true"'}>Create</button><button class="btn" data-a="res-cancel">Cancel</button></div></div>`;
 }
 V.resrole = () => apane(ab("Save", "save-role", { icon: "save", g: "save-role" }) + ab("New", "role-new", { icon: "add", g: "new-roleline" }) + ab("Delete", "", { icon: "delete" }) + `<button class="abtn tab">Options</button>`) + msgBar() +
   `<div class="pg"><div class="ph2"><div class="cap">Resource default role | ${esc(nm())} : ${R.no}</div><h1>Standard view ${ic("chevron_down", "i16")}</h1></div><div class="pgb one">
@@ -266,7 +274,7 @@ V.orgres = () => {
     <div class="rcol"><div class="ph2" style="padding-left:4px"><div class="cap">Standard view ${ic("chevron_down", "i16")}</div><h1>Resources</h1><div class="fgs">${fg("", ro("Resource", cur.id))}${fg("", ro("Description", cur.n))}${fg("", ro("Type", "Human resources"))}</div></div>
     ${ftb("General", `<div class="fgs">${fg("Resource", ro("Vendor", ""))}${fg("", ro("Worker", cur.id, "", 1))}${fg("", ro("Worker name", cur.n) + ro("Resource pool", "241003_POOL", "", 1))}</div>`)}
     ${ftb("Operation", "", { closed: 1 })}
-    ${ftb("Calendars", `<div class="linkbar"><button data-a="cal-add" data-g="cal-add" ${me && !S.orgRes.newRow ? "" : "disabled"}>${ic("add", "i16")}Add</button><button>${ic("delete", "i16")}Remove</button><button>${ic("draw_text", "i16")}Edit</button><button data-a="cal-view" data-g="cal-view">View: ${S.orgRes.view} ${ic("chevron_down", "i16")}</button></div>
+    ${ftb("Calendars", `<div class="linkbar"><button data-a="cal-add" data-g="cal-add" ${me && !S.orgRes.newRow ? "" : 'aria-disabled="true"'}>${ic("add", "i16")}Add</button><button>${ic("delete", "i16")}Remove</button><button>${ic("draw_text", "i16")}Edit</button><button data-a="cal-view" data-g="cal-view">View: ${S.orgRes.view} ${ic("chevron_down", "i16")}</button></div>
       <div class="gridwrap" style="max-width:720px"><table class="g gsm"><tr><th>Calendar</th><th>Effective</th><th>Expiration</th></tr>${cals.map(c => `<tr class="row ${c.nw ? "newrow" : ""}"><td>${c.nw && !S.orgRes.saved ? `<div class="gi ${c.cal ? "" : "empty"}" data-lk="calnew" data-g="f-calnew">${esc(c.cal || "Select a calendar")}${ic("chevron_down", "i16")}</div>` : `<span class="lnk">${esc(c.cal)}</span>`}</td><td>${c.eff}</td><td>${c.exp}</td></tr>`).join("")}</table></div>`, { g: "ftb-cal" })}
     </div></div>`;
 };
@@ -279,7 +287,7 @@ V.rg = () => {
     `<div class="pgb"><div class="lcol"><label class="filter">${ic("search", "i16")}<input value="241003" placeholder="Filter"></label><div class="litems">${RGS.map(r => `<button class="litem ${r[0] === cur[0] ? "sel" : ""}" data-a="rgsel" data-x="${r[0]}" data-g="rg-${r[0]}">${r[0]}<small>${r[1]}</small></button>`).join("")}</div></div>
     <div class="rcol"><div class="ph2" style="padding-left:4px"><div class="cap">Standard view ${ic("chevron_down", "i16")}</div><h1>Resource groups</h1><div class="fgs">${fg("", ro("Resource group", cur[0]))}${fg("", ro("Description", cur[1]))}${fg("", ro("Site", R.site, "", 1))}${fg("", ro("Batch capacity", "0.00"))}</div></div>
     ${ftb("Calendars", `<div class="linkbar"><button>${ic("add", "i16")}Add</button><button>${ic("delete", "i16")}Remove</button><button>${ic("draw_text", "i16")}Edit</button><button>View ${ic("chevron_down", "i16")}</button></div><div class="gridwrap" style="max-width:520px"><table class="g gsm"><tr><th>Calendar</th><th>Expiration</th></tr><tr><td class="lnk">${cur[0].slice(0, 6)}_M_1</td><td>Never</td></tr></table></div>`)}
-    ${ftb("Resources", `<div class="linkbar"><button data-a="rg-add" data-g="rg-add" ${isM && !S.rg.newRow && !S.rg.added ? "" : "disabled"}>${ic("add", "i16")}Add</button><button>${ic("delete", "i16")}Remove</button><button>${ic("draw_text", "i16")}Edit</button><button>View ${ic("chevron_down", "i16")}</button><button>Calendar deviations</button><button>Gantt chart</button></div>
+    ${ftb("Resources", `<div class="linkbar"><button data-a="rg-add" data-g="rg-add" ${isM && !S.rg.newRow && !S.rg.added ? "" : 'aria-disabled="true"'}>${ic("add", "i16")}Add</button><button>${ic("delete", "i16")}Remove</button><button>${ic("draw_text", "i16")}Edit</button><button>View ${ic("chevron_down", "i16")}</button><button>Calendar deviations</button><button>Gantt chart</button></div>
       <div class="gridwrap"><table class="g gsm"><tr><th>Resource</th><th>Description</th><th>Expiration</th><th>Input warehouse</th><th>Input location</th><th>Output warehouse</th><th>Output location</th></tr>
       ${mem.map(m => `<tr class="row ${m.nw ? "newrow" : ""}"><td>${m.id}</td><td>${esc(m.d)}</td><td>Never</td><td>${R.wh}</td><td></td><td></td><td></td></tr>`).join("")}
       ${S.rg.newRow ? `<tr class="row newrow sel"><td><div class="gi ${S.rg.newRow.res ? "" : "empty"}" data-lk="rgres" data-g="f-rgres">${esc(S.rg.newRow.res || "Select")}${ic("chevron_down", "i16")}</div></td><td>${S.rg.newRow.res ? esc((people().find(p => p[1] === S.rg.newRow.res) || [""])[0]) : ""}</td><td>Never</td><td>${S.rg.newRow.res ? R.wh : ""}</td><td></td><td></td><td></td></tr>` : ""}</table></div>`)}
@@ -289,7 +297,7 @@ const WOW = [["w1", "Anders Bech", "Internal"], ["w2", "Anne Vestergaard", "Inte
 V.wow = () => {
   const list = WOW.map(w => ({ id: w[0], n: w[1], t: w[2] })).concat(S.wow.form ? [{ id: "new", n: S.wow.form.worker ? nm() : "(new)", t: "Internal" }] : []);
   const isNew = S.wow.sel === "new" && S.wow.form, f = isNew ? S.wow.form : null, cur = list.find(l => l.id === S.wow.sel) || list[0];
-  const body = isNew ? `<div class="fgs" style="padding:0 4px 4px">${fg("", fld("Worker", `<div class="ctl w lk" data-lk="wowworker" data-g="f-wowworker"><input readonly value="${esc(LK.wowworker.get())}"><span class="dd">${ic("chevron_down", "i16")}</span></div>`, 1))}${fg("", ro("Work type", "Internal"))}</div>
+  const body = isNew ? `<div class="fgs" style="padding:0 4px 4px">${fg("", fld("Worker", `<div class="ctl w lk" data-lk="wowworker" data-g="f-wowworker"><input value="${esc(LK.wowworker.get())}"><span class="dd">${ic("chevron_down", "i16")}</span></div>`, 1))}${fg("", ro("Work type", "Internal"))}</div>
     ${ftb("Administration", `<div class="fgs">${fg("Administration", sw("Disable direct booking", false))}${fg("", sw("Prompt for customer information", false))}${fg("", lkf("Workshop", "wowws", "f-wowws"))}</div>`)}
     ${ftb("Default values", `<div class="fgs">${fg("Default work order values", lkf("Work order group", "wog"))}${fg("", ro("Type", "") + ro("Status", ""))}${fg("", ro("Priority", ""))}${fg("Default work centre values", lkf("Resource group", "wowrg", "f-wowrg"))}${fg("", lkf("Resource", "wowres", "f-wowres") + ro("Property", ""))}${fg("Default responsible values", ro("Responsible in charge", f.resp ? nm() : "") + ro("Co-responsible", "Lars Ravn"))}</div>`)}
     ${ftb("Warehouse setup", `<div class="linkbar"><button>${ic("add", "i16")}New</button><button>${ic("delete", "i16")}Delete</button></div><div class="gridwrap" style="max-width:520px"><table class="g gsm"><tr><th>Warehouse</th><th>Primary</th></tr><tr><td colspan="2" class="empty">We didn’t find anything to show here.</td></tr></table></div>`)}`
@@ -307,7 +315,7 @@ V.ws = () => {
     <div class="rcol"><div class="ph2" style="padding-left:4px"><div class="cap">Standard view ${ic("chevron_down", "i16")}</div><h1>Workshop</h1><div class="fgs">${fg("", ro("Workshop", cur[0]))}${fg("w2", ro("Name", cur[1]))}</div></div>
     ${ftb("General", `<div class="fgs">${fg("General", ro("Person in charge", "Lars Ravn", "", 1))}${fg("", ro("Calendar", "Service", "", 1))}${fg("", ro("Location", "") + ro("Business operation", cur[0], "", 1))}${fg("Scheduling", ro("Planning strategy", "Resource pool") + ro("Planning horizon", "14"))}${fg("Warehouse", ro("Default warehouse", R.wh, "", 1))}</div>`)}
     ${ftb("Contact information", "", { closed: 1 })}${ftb("Timeslots", "", { closed: 1 })}${ftb("Active reception", "", { closed: 1 })}${ftb("Resource pools", "", { closed: 1 })}
-    ${ftb("Resources", `<div class="linkbar"><button data-a="ws-add" data-g="ws-add" ${isM && !S.ws.added ? "" : "disabled"}>${ic("add", "i16")}Add</button><button>${ic("delete", "i16")}Remove</button></div><div class="gridwrap" style="max-width:560px"><table class="g gsm"><tr><th class="rc"><span class="rd"></span></th><th>Resource</th><th>Name</th></tr>${res.map(r => `<tr class="row ${r.nw ? "newrow" : ""}"><td class="rc"><span class="rd"></span></td><td>${r.id}</td><td>${esc(r.n)}</td></tr>`).join("")}</table></div>`)}
+    ${ftb("Resources", `<div class="linkbar"><button data-a="ws-add" data-g="ws-add" ${isM && !S.ws.added ? "" : 'aria-disabled="true"'}>${ic("add", "i16")}Add</button><button>${ic("delete", "i16")}Remove</button></div><div class="gridwrap" style="max-width:560px"><table class="g gsm"><tr><th class="rc"><span class="rd"></span></th><th>Resource</th><th>Name</th></tr>${res.map(r => `<tr class="row ${r.nw ? "newrow" : ""}"><td class="rc"><span class="rd"></span></td><td>${r.id}</td><td>${esc(r.n)}</td></tr>`).join("")}</table></div>`)}
     </div></div>`;
 };
 const USERS = [["ABECH", "Anders Bech", "01207"], ["AVESTERGAARD", "Anne Vestergaard", "01217"], ["BKJELDSEN", "Bo Kjeldsen", "01247"], ["CDAHL", "Camilla Dahl", "01262"], ["DLUND", "David Lund", "01283"], ["EKROGH", "Emil Krogh", ""], ["FTHORSEN", "Frederik Thorsen", "01317"], ["HBRANDT", "Henrik Brandt", "01347"], ["LRAVN", "Lars Ravn", "01388"]];
@@ -318,8 +326,8 @@ V.users = () => apane(ab("New", "", { icon: "add" }) + ab("Delete", "", { icon: 
   ${USERS.map(u => { const me = u[0] === R.user, person = me ? (S.usr.person ? nm() : "") : u[1]; return `<tr class="row ${me ? "sel" : ""}"><td class="rc"><span class="rd"></span></td><td><a class="lnk" style="cursor:pointer" data-a="usr-open" data-x="${u[0]}" data-g="usr-${u[0]}">${u[0]}</a></td><td>${esc(u[1])}</td><td>✓</td><td>${R.co}</td><td ${me ? `data-g="usr-person-col"` : ""}>${esc(person)}</td><td>https://sts.windows.net/</td><td>${mail(u[1])}</td></tr>`; }).join("")}</table></div></div></div>`;
 V.user = () => apane(ab("Save", "save-user", { icon: "save", g: "save-user" }) + ab("New", "", { icon: "add" }) + ab("Delete", "", { icon: "delete" }) + ab("Import users", "") + ab("Maintain versions", "") + ab("Batch import", "") + `<button class="abtn tab">SecurityPIN</button><button class="abtn tab">Options</button>`) + msgBar() +
   `<div class="pg" style="overflow:auto"><div class="ph2"><div class="cap">Users | Standard view ${ic("chevron_down", "i16")}</div><h1>${R.user} : ${esc(nm())}</h1></div><div style="padding:0 16px 16px">
-  ${ftb("User details", `<div class="fgs">${fg("", ro("User ID", R.user))}${fg("", ro("User name", nm()))}${fg("", ro("Provider", "https://sts.windows.net/"))}${fg("", ro("Email", mail(nm())))}${fg("", ro("Telemetry ID", "7c1e0a52-3d9b-4f61-a0c8-1b2f6e9d4a07"))}${fg("", ro("Company", R.co))}${fg("", fld("Person", `<div class="ctl w lk" data-lk="person" data-g="f-person"><input readonly value="${esc(LK.person.get())}"><span class="dd">${ic("chevron_down", "i16")}</span></div>`) + sw("Enabled", true))}</div>`)}
-  ${ftb("User's roles", `<div class="linkbar"><button>${ic("add", "i16")}Assign roles</button><button>${ic("delete", "i16")}Remove roles</button><button data-a="oa-open" data-g="usr-assignorg" ${S.usr.roleSel ? "" : "disabled"}>Assign organizations</button><button>Role audit trail</button><button>${ic("add", "i16")}Get default roles</button><button>Remove default roles</button><button>Default user roles ${ic("chevron_down", "i16")}</button><button>${ic("add", "i16")}Manually assignments</button></div>
+  ${ftb("User details", `<div class="fgs">${fg("", ro("User ID", R.user))}${fg("", ro("User name", nm()))}${fg("", ro("Provider", "https://sts.windows.net/"))}${fg("", ro("Email", mail(nm())))}${fg("", ro("Telemetry ID", "7c1e0a52-3d9b-4f61-a0c8-1b2f6e9d4a07"))}${fg("", ro("Company", R.co))}${fg("", fld("Person", `<div class="ctl w lk" data-lk="person" data-g="f-person"><input value="${esc(LK.person.get())}"><span class="dd">${ic("chevron_down", "i16")}</span></div>`) + sw("Enabled", true))}</div>`)}
+  ${ftb("User's roles", `<div class="linkbar"><button>${ic("add", "i16")}Assign roles</button><button>${ic("delete", "i16")}Remove roles</button><button data-a="oa-open" data-g="usr-assignorg" ${S.usr.roleSel ? "" : 'aria-disabled="true"'}>Assign organizations</button><button>Role audit trail</button><button>${ic("add", "i16")}Get default roles</button><button>Remove default roles</button><button>Default user roles ${ic("chevron_down", "i16")}</button><button>${ic("add", "i16")}Manually assignments</button></div>
     <div class="tree" data-g="roles-tree" style="max-width:520px"><div class="tn">${ic("chevron_down", "i16")}<b>Roles</b></div>${FO_ROLES.map(r => `<div class="tn l1 ${S.usr.roleSel === r ? "sel" : ""}" data-a="rolesel" data-x="${r}" data-g="role-${r === "System user" ? "sys" : "mech"}">${esc(r)}${S.grants[r] ? `<span class="pillok" style="margin-left:auto">${ic("checkmark_circle", "i16")}Org: ${R.co}</span>` : ""}</div>`).join("")}</div>`)}
   </div></div>`;
 V.oa = () => {
@@ -327,7 +335,7 @@ V.oa = () => {
   return apane(ab("Close", "back", { icon: "dismiss", g: "oa-close" }) + `<button class="abtn tab">Options</button>`) + msgBar() +
     `<div class="pg" style="overflow:auto"><div class="ph2"><div class="cap">Assign organizations</div><h1>${R.user} : ${esc(o.role)}</h1></div><div style="padding:0 16px 16px;max-width:980px">
     <div class="ecard2" style="margin:0 0 10px"><div class="radios"><button class="radio ${o.mode === "all" ? "on" : ""}" data-a="oa-mode" data-x="all"><i></i>Grant access to all organizations</button><button class="radio ${o.mode === "specific" ? "on" : ""}" data-a="oa-mode" data-x="specific" data-g="oa-specific"><i></i>Grant access to specific organizations</button></div></div>
-    ${o.mode === "specific" ? `<div class="linkbar"><button data-a="oa-grant" data-x="kids" data-g="oa-gwc" ${o.sel ? "" : "disabled"}>Grant with children</button><button data-a="oa-grant" data-x="grant" data-g="oa-grant" ${o.sel ? "" : "disabled"}>Grant</button><button ${g ? "" : "disabled"} data-a="oa-revoke">Revoke</button></div>
+    ${o.mode === "specific" ? `<div class="linkbar"><button data-a="oa-grant" data-x="kids" data-g="oa-gwc" ${o.sel ? "" : 'aria-disabled="true"'}>Grant with children</button><button data-a="oa-grant" data-x="grant" data-g="oa-grant" ${o.sel ? "" : 'aria-disabled="true"'}>Grant</button><button ${g ? "" : 'aria-disabled="true"'} data-a="oa-revoke">Revoke</button></div>
     <div class="gridwrap"><table class="g"><tr><th class="rc">${ic("arrow_clockwise", "i16")}</th><th>Organization type</th><th>Operating unit types</th><th>Organization name</th><th>Organization ID</th><th>Hierarchy</th><th>Access</th></tr>
     ${COMPANIES.map(c => `<tr class="row ${o.sel === c[0] ? "sel" : ""}" data-a="oa-sel" data-x="${c[0]}" data-g="oa-${c[0]}"><td class="rc"><span class="rd"></span></td><td>Legal entity</td><td>None</td><td class="lnk">${c[1]}</td><td>${c[0]}</td><td></td><td>${g && g === c[0] ? `<span class="pillok">${ic("checkmark_circle", "i16")}Granted</span>` : ""}</td></tr>`).join("")}</table></div>` : `<div class="empty">The role applies to all organizations.</div>`}
     </div></div>`;
@@ -390,19 +398,19 @@ function renderCE() {
 function ceDialogs() {
   const c = S.ce;
   if (c.dlg === "roles") return `<div class="ce-scrim"><div class="ce-dlg"><h3>Manage user roles <button data-a="ce-dlgx">${ic("dismiss")}</button></h3><div class="b"><div style="color:#616161;margin-bottom:8px">${esc(nm())} · Business unit ${R.co}. Select the roles this user needs.</div>${CE_ROLES.map(([r, d]) => `<div class="ce-chk ${c.dlgRoles.includes(r) ? "on" : ""}" data-a="ce-rolechk" data-x="${esc(r)}" data-g="ce-role-${slug(r)}"><span class="ck">${c.dlgRoles.includes(r) ? "✓" : ""}</span>${esc(r)}<small>${d}</small></div>`).join("")}</div><div class="f"><button class="btn pri" data-a="ce-roles-save" data-g="ce-roles-save">Save</button><button class="btn" data-a="ce-dlgx">Cancel</button></div></div></div>`;
-  if (c.dlg === "teams") return `<div class="ce-scrim"><div class="ce-dlg"><h3>Join teams <button data-a="ce-dlgx">${ic("dismiss")}</button></h3><div class="b"><div style="color:#616161;margin-bottom:8px">Select the teams ${esc(nm())} should join.</div>${CE_TEAMS.filter(t => !c.teams.includes(t[0])).map(([t, d]) => `<div class="ce-chk ${c.teamPick === t ? "on" : ""}" data-a="ce-teampick" data-x="${t}" data-g="ce-team-${slug(t)}"><span class="ck">${c.teamPick === t ? "✓" : ""}</span>${esc(t)}<small>${d}</small></div>`).join("")}</div><div class="f"><button class="btn pri" data-a="ce-join" data-g="ce-join" ${c.teamPick ? "" : "disabled"}>Join</button><button class="btn" data-a="ce-dlgx">Cancel</button></div></div></div>`;
+  if (c.dlg === "teams") return `<div class="ce-scrim"><div class="ce-dlg"><h3>Join teams <button data-a="ce-dlgx">${ic("dismiss")}</button></h3><div class="b"><div style="color:#616161;margin-bottom:8px">Select the teams ${esc(nm())} should join.</div>${CE_TEAMS.filter(t => !c.teams.includes(t[0])).map(([t, d]) => `<div class="ce-chk ${c.teamPick === t ? "on" : ""}" data-a="ce-teampick" data-x="${t}" data-g="ce-team-${slug(t)}"><span class="ck">${c.teamPick === t ? "✓" : ""}</span>${esc(t)}<small>${d}</small></div>`).join("")}</div><div class="f"><button class="btn pri" data-a="ce-join" data-g="ce-join" ${c.teamPick ? "" : 'aria-disabled="true"'}>Join</button><button class="btn" data-a="ce-dlgx">Cancel</button></div></div></div>`;
   if (c.qc) return `<div class="ce-qc" role="dialog" aria-label="Quick create"><h3>Quick Create: Business Entitlement</h3><div class="b">
     <div class="ce-qf"><label>Business Operation <span style="color:#B10E1C">*</span></label><div class="in ${c.qc.bo ? "" : "ph"}" data-lk="bo" data-g="f-bo">${esc(c.qc.bo || "Look for Business Operation")}${ic("search", "i16")}</div></div>
     <div class="ce-qf"><label>Name</label><div class="in ro">${c.qc.bo ? `${esc(nm())} – ${c.qc.bo}` : "---"}</div></div>
     <div class="ce-qf"><label>User</label><div class="in ro" style="color:#0F6CBD">${esc(nm())}</div></div>
     <div class="ce-qf"><label>Default</label><button class="sw ${c.qc.def ? "on" : ""}" data-a="ce-entdef" data-g="ce-ent-default"><i></i>${c.qc.def ? "Yes" : "No"}</button></div>
-    </div><div class="f"><button class="btn pri" data-a="ce-entsave" data-g="ce-ent-save" ${c.qc.bo ? "" : "disabled"}>Save and Close</button><button class="btn" data-a="ce-entx">Cancel</button></div></div>`;
+    </div><div class="f"><button class="btn pri" data-a="ce-entsave" data-g="ce-ent-save" ${c.qc.bo ? "" : 'aria-disabled="true"'}>Save and Close</button><button class="btn" data-a="ce-entx">Cancel</button></div></div>`;
   if (c.sbDlg) {
     const d = c.sbDlg, q = (d.q || "").toLowerCase(), all = RS_ALL.filter(r => !d.sel.includes(r[1]) && (!q || r[0].toLowerCase().includes(q)));
     return `<div class="ce-scrim"><div class="ce-dlg wide"><h3>Resources <button data-a="sb-dlgx">${ic("dismiss")}</button></h3><div class="b">
     <div class="rs-top"><div><label>Search</label><div class="in">${ic("search", "i16")}<input data-sbq placeholder="Filter resources by name..." value="${esc(d.q || "")}"></div></div><div><label>Resource Types</label><div class="in">[Any Resource Type] </div></div><div><label>Service Territory</label><div class="in">[Any Territory]</div></div></div>
     <div class="rs"><div class="box"><div class="bh">All Resources <span>${ic("arrow_clockwise", "i16")}</span></div><div class="bb"><table><tr><th>Name</th><th>Resource Type</th><th>Territory</th></tr>${all.map(r => `<tr class="row ${d.mark === r[1] ? "sel" : ""}" data-a="rs-mark" data-x="${r[1]}" data-g="rs-all-${r[1]}"><td><a>${esc(r[0])}</a></td><td>User</td><td>&lt;Unspecified&gt;</td></tr>`).join("")}</table></div><div class="pager">«  ‹  Page 1 of 1  ›  »</div></div>
-    <div class="arrows"><button data-a="rs-add" data-g="rs-add" ${d.mark ? "" : "disabled"} aria-label="Add">›</button><button disabled aria-label="Remove">‹</button><button aria-label="Remove all">«</button></div>
+    <div class="arrows"><button data-a="rs-add" data-g="rs-add" ${d.mark ? "" : 'aria-disabled="true"'} aria-label="Add">›</button><button aria-disabled="true" aria-label="Remove">‹</button><button aria-label="Remove all">«</button></div>
     <div class="box"><div class="bh">Selected Resources</div><div class="bb"><table><tr><th>Name</th><th>Resource Type</th><th>Territory</th></tr><tr class="row"><td><a>241003_Diagnostics</a></td><td>Pool</td><td>&lt;Unspecified&gt;</td></tr>${d.sel.map(id => { const r = RS_ALL.find(x => x[1] === id); return `<tr class="row ${id === R.user ? "new" : ""}"><td><a>${esc(r[0])}</a></td><td>User</td><td>&lt;Unspecified&gt;</td></tr>`; }).join("")}</table></div></div></div>
     </div><div class="f"><button class="btn pri" data-a="rs-apply" data-g="rs-apply">Apply</button><button class="btn" data-a="sb-dlgx">Cancel</button></div></div></div>`;
   }
@@ -437,27 +445,27 @@ const A = {
   "save-def": () => { busy(); S.def.saved = !!(S.def.site && S.def.wh); say("ok", "Employee default values saved."); render(); },
   ressel: id => { S.resSel = id; render(); },
   "res-open": () => { S.resNew = { worker: "" }; render(); }, "res-cancel": () => { S.resNew = null; render(); },
-  "res-create": () => { const w = S.resNew.worker; if (w !== R.no) { toast("This worker already has a resource."); return; } S.res = { id: R.no, role: "", cal: "Service" }; S.resNew = null; S.resSel = R.no; busy(); say("ok", `Resource ${R.no} created with calendar Service.`); render(); },
+  "res-create": () => { const w = S.resNew && S.resNew.worker; if (!w) { toast("Select a worker first."); return; } if (w !== R.no) { toast("This worker already has a resource."); return; } S.res = { id: R.no, role: "", cal: "Service" }; S.resNew = null; S.resSel = R.no; busy(); say("ok", `Resource ${R.no} created with calendar Service.`); render(); },
   "role-new": () => { if (!S.roleLines || !S.roleLines.length) S.roleLines = [{ eff: TODAY_S, role: "" }]; render(); },
   "save-role": () => { if (S.roleLines && S.roleLines[0] && S.roleLines[0].role) { S.roleSaved = true; S.res.role = S.roleLines[0].role; say("ok", "Resource role saved."); } busy(); render(); },
   orgsel: id => { S.orgRes.sel = id; render(); },
   "cal-view": (x, el) => openMenu(el, "calview", [{ label: "Current", g: "m-current", act: () => S.orgRes.view = "Current" }, { label: "All", g: "m-all", act: () => S.orgRes.view = "All" }]),
-  "cal-add": () => { S.orgRes.newRow = { cal: "" }; render(); },
+  "cal-add": () => { if (S.orgRes.sel !== R.no) { toast(`Select resource ${R.no} first.`); return; } if (S.orgRes.newRow) { toast("A calendar line has already been added."); return; } S.orgRes.newRow = { cal: "" }; render(); },
   "save-orgres": () => { if (S.orgRes.newRow && S.orgRes.newRow.cal) { S.orgRes.saved = true; say("ok", `Calendar ${esc(S.orgRes.newRow.cal)} added. It syncs to CE with the employee.`); } busy(); render(); },
   rgsel: id => { S.rg.sel = id; render(); },
-  "rg-add": () => { S.rg.newRow = { res: "" }; render(); },
+  "rg-add": () => { if (S.rg.sel !== R.rg) { toast(`Select resource group ${R.rg} first.`); return; } if (S.rg.newRow || S.rg.added) { toast("The resource line has already been added."); return; } S.rg.newRow = { res: "" }; render(); },
   "save-rg": () => { if (S.rg.newRow && S.rg.newRow.res === R.no) { S.rg.added = true; S.rg.newRow = null; S.rg.saved = true; say("ok", `${esc(nm())} added to resource group ${R.rg}.`); } busy(); render(); },
   wowsel: id => { S.wow.sel = id; render(); },
-  "wow-new": () => { S.wow.form = { worker: "", ws: "", rg: "", res: "", resp: "" }; S.wow.sel = "new"; render(); },
+  "wow-new": () => { if (S.wow.form) { S.wow.sel = "new"; render(); return; } S.wow.form = { worker: "", ws: "", rg: "", res: "", resp: "" }; S.wow.sel = "new"; render(); },
   "save-wow": () => { const f = S.wow.form; if (f && f.worker && f.ws && f.rg && f.res === f.rg) { S.wow.saved = true; say("ok", "Work order worker saved."); } else if (f) { say("info", "Fill in Worker, Workshop, Resource group and Resource before saving."); } busy(); render(); },
   wssel: id => { S.ws.sel = id; render(); },
-  "ws-add": (x, el) => openLookup(el, "wsadd"),
+  "ws-add": (x, el) => { if (S.ws.sel !== R.ws) { toast(`Select workshop ${R.ws} first.`); return; } if (S.ws.added) { toast("The worker is already in this workshop."); return; } openLookup(el, "wsadd"); },
   "save-ws": () => { if (S.ws.added) { S.ws.saved = true; say("ok", `${esc(nm())} added to workshop ${R.ws}.`); } busy(); render(); },
   "usr-open": id => { if (id !== R.user) { toast("Open EKROGH for this walkthrough."); return; } show("user"); },
   rolesel: r => { S.usr.roleSel = r; render(); },
-  "oa-open": () => { S.oa = { role: S.usr.roleSel, mode: "all", sel: null }; show("oa"); },
+  "oa-open": () => { if (!S.usr.roleSel) { toast("Select a role first."); return; } S.oa = { role: S.usr.roleSel, mode: "all", sel: null }; show("oa"); },
   "oa-mode": m => { S.oa.mode = m; render(); }, "oa-sel": c => { S.oa.sel = c; render(); },
-  "oa-grant": how => { if (how === "kids") { toast("Use Grant – the SOP grants specific organizations individually."); return; } S.grants[S.oa.role] = S.oa.sel; busy(); render(); },
+  "oa-grant": how => { if (!S.oa.sel) { toast("Select an organization first."); return; } if (how === "kids") { toast("Use Grant – the SOP grants specific organizations individually."); return; } S.grants[S.oa.role] = S.oa.sel; busy(); render(); },
   "oa-revoke": () => { delete S.grants[S.oa.role]; render(); },
   "save-user": () => { busy(); if (S.usr.person) S.usr.saved = true; say("ok", "User saved."); render(); },
   waffle: (x, el) => openWaffle(el),
@@ -468,9 +476,9 @@ const A = {
   "ce-roles-save": () => { S.ce.roles = S.ce.dlgRoles.slice(); S.ce.dlg = null; S.ce.saved = false; render(); },
   "ce-dlgx": () => { S.ce.dlg = null; render(); },
   "ce-teams": () => { S.ce.dlg = "teams"; S.ce.teamPick = null; render(); }, "ce-teampick": t => { S.ce.teamPick = S.ce.teamPick === t ? null : t; render(); },
-  "ce-join": () => { S.ce.teams.push(S.ce.teamPick); S.ce.dlg = null; S.ce.saved = false; render(); },
+  "ce-join": () => { if (!S.ce.teamPick) { toast("Tick a team first."); return; } S.ce.teams.push(S.ce.teamPick); S.ce.dlg = null; S.ce.saved = false; render(); },
   "ce-newent": () => { S.ce.qc = { bo: "", def: false }; render(); }, "ce-entdef": () => { S.ce.qc.def = !S.ce.qc.def; render(); },
-  "ce-entsave": () => { S.ce.ents.push({ bo: S.ce.qc.bo, def: S.ce.qc.def }); S.ce.qc = null; S.ce.saved = false; render(); }, "ce-entx": () => { S.ce.qc = null; render(); },
+  "ce-entsave": () => { if (!S.ce.qc.bo) { toast("Business Operation is required."); return; } S.ce.ents.push({ bo: S.ce.qc.bo, def: S.ce.qc.def }); S.ce.qc = null; S.ce.saved = false; render(); }, "ce-entx": () => { S.ce.qc = null; render(); },
   "ce-save": () => { S.ce.saved = true; busy(); render(); },
   "ce-areamenu": () => { AREAM = !AREAM; render(); }, "ce-area": a => { AREAM = false; S.ce.area = a; S.ce.sv = a === "Scheduling" ? "none" : "home"; render(); },
   "ce-sv": v => { S.ce.sv = v; render(); },
@@ -491,7 +499,7 @@ function openWaffle(anchor) {
 document.addEventListener("click", e => {
   if (e.target.closest(".wb,.wb-resume,.wb-modal")) return;
   const lk = e.target.closest("[data-lk]");
-  if (lk) { e.stopPropagation(); if (LKO === lk.dataset.lk) closePops(); else openLookup(lk, lk.dataset.lk); gTick(); return; }
+  if (lk) { e.stopPropagation(); if (LKO === lk.dataset.lk) { if (!e.target.matches("input")) closePops(); } else openLookup(lk, lk.dataset.lk); gTick(); return; }
   if (!e.target.closest(".lkp,.menu,.waffle-menu")) { const had = LKO || MENU || WAF; closePops(); if (had) gTick(); }
   if (NAVO && !e.target.closest("#navpane,#flyout,#modbtn,#hamb")) closeNav();
   if (AREAM && !e.target.closest(".ce-area")) { AREAM = false; if (S.app === "ce-svc") render(); }
@@ -500,6 +508,8 @@ document.addEventListener("click", e => {
   gTick();
 });
 document.addEventListener("input", e => {
+  const lkc = e.target.matches("input") && e.target.closest("[data-lk]");
+  if (lkc) { const k = lkc.dataset.lk; if (LKO !== k) openLookup(lkc, k); if (LKDRAW) LKDRAW(e.target.value); return; }
   const f = e.target.dataset && e.target.dataset.f; if (f) { setP(f, e.target.value); persist(); gTick(); }
   if (e.target.matches("[data-sbq]")) { S.ce.sbDlg.q = e.target.value; const pos = e.target.selectionStart; render(); const i = $("[data-sbq]"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }
 });
@@ -537,6 +547,10 @@ function stampIds() {
 let stampQ = false;
 new MutationObserver(() => { if (stampQ) return; stampQ = true; queueMicrotask(() => { stampQ = false; stampIds(); }); }).observe(document.body, { childList: true, subtree: true });
 stampIds();
+
+/* typed lookup values commit on Enter or when the field loses focus */
+document.addEventListener("keydown", e => { const lkc = e.target.matches && e.target.matches("input") && e.target.closest("[data-lk]"); if (lkc && e.key === "Enter") { e.preventDefault(); if (!lkCommit(lkc.dataset.lk, e.target.value)) toast(`No match for “${esc(e.target.value)}”.`); } }, true);
+document.addEventListener("change", e => { const lkc = e.target.matches && e.target.matches("input") && e.target.closest("[data-lk]"); if (lkc) lkCommit(lkc.dataset.lk, e.target.value); });
 
 /* reset */
 let clicks = 0, clickT; $("#brand").onclick = () => { clicks++; clearTimeout(clickT); clickT = setTimeout(() => clicks = 0, 600); if (clicks >= 3) { clicks = 0; resetAll(); } };

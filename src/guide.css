@@ -65,3 +65,20 @@
 .wb-next.dim{opacity:.55}
 .wb.shake{animation:wbshake .35s ease-in-out}
 @keyframes wbshake{0%,100%{translate:0}20%{translate:-7px}40%{translate:7px}60%{translate:-5px}80%{translate:4px}}
+
+/* ===================== Nothing may ever block interaction =====================
+   Scrims, dims, highlight rings, toasts and the splash never cover or capture
+   clicks. Guide balloons let clicks pass through to the page except on their
+   own buttons. Greyed-out controls use aria-disabled and stay clickable. */
+.sdscrim,.navscrim,.ce-scrim,.wb-modal,.toast,.wb-ring,.busy,.splash{pointer-events:none!important}
+.sdscrim,.navscrim,.ce-scrim,.wb-modal{background:transparent!important}
+.ce-scrim>*,.wb-modal>*{pointer-events:auto}
+.wb:not(.big){pointer-events:none}
+.wb:not(.big) button,.wb:not(.big) a,.wb:not(.big) input{pointer-events:auto}
+.wb-resume,.wb-req{pointer-events:auto}
+.wb-ring{box-shadow:0 0 0 2px #fff!important}
+.abtn[aria-disabled="true"],.linkbar button[aria-disabled="true"],.rlink[aria-disabled="true"]{color:var(--dis)}
+.btn[aria-disabled="true"]{background:#F0F0F0;border-color:#E0E0E0;color:var(--dis)}
+.btn.pri[aria-disabled="true"]{background:#F0F0F0;border-color:#E0E0E0;color:var(--dis)}
+.rs .arrows button[aria-disabled="true"]{color:#BDBDBD}
+.ctl.r input{cursor:text}
