@@ -1,0 +1,65 @@
+<div class="scroller">
+<div class="app">
+  <header class="top">
+    <button class="waffle" id="tb-waffle" data-g="tb-waffle" data-a="waffle" aria-label="App launcher"><svg class="i"><use href="#i-grid_dots"/></svg></button>
+    <div class="brand" id="brand" title="Triple-click to reset the demo">Finance and Operations</div>
+    <button class="gl-btn" id="gl-start" data-g="gl-start" title="Guided flow: set up a service resource in F&amp;O and CE"><span class="gl-play">▶</span><span id="gl-label">Start guided flow</span></button>
+    <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
+    <div class="topright">
+      <span class="proto" id="proto" title="Clickable prototype with synthetic data. Double-click to reset.">Prototype</span>
+      <button class="co" id="tb-co" data-g="tb-co" data-lk="co" aria-label="Company">2400</button>
+      <button class="tbtn" aria-label="Copilot"><svg class="i"><use href="#i-sparkle"/></svg></button>
+      <button class="tbtn" aria-label="Search"><svg class="i"><use href="#i-search"/></svg></button>
+      <button class="tbtn" data-g="tb-bell" aria-label="Notifications"><svg class="i"><use href="#i-alert"/></svg><span class="badge">3</span></button>
+      <button class="tbtn" aria-label="Feedback"><svg class="i"><use href="#i-emoji"/></svg></button>
+      <button class="tbtn" aria-label="Settings"><svg class="i"><use href="#i-settings"/></svg></button>
+      <button class="tbtn" aria-label="Help"><svg class="i"><use href="#i-question_circle"/></svg></button>
+      <button class="avatarbtn" aria-label="Account: HR administrator"><span class="avatar">HA</span></button>
+    </div>
+  </header>
+  <div class="frame home" id="frame">
+    <aside class="rail" aria-label="Navigation">
+      <button class="rbtn" id="hamb" aria-label="Expand the navigation pane"><svg class="i"><use href="#i-navigation"/></svg></button>
+      <button class="rbtn" data-a="go" data-x="home" aria-label="Home"><svg class="i"><use href="#i-home"/></svg></button>
+      <button class="rbtn" id="rl-fav" aria-label="Favorites"><svg class="i"><use href="#i-star"/></svg></button>
+      <button class="rbtn" id="rl-rec" aria-label="Recent"><svg class="i"><use href="#i-history"/></svg></button>
+      <button class="rbtn" id="rl-ws" aria-label="Workspaces"><svg class="i"><use href="#i-board"/></svg></button>
+      <button class="rbtn" id="modbtn" data-g="modbtn" aria-label="Modules"><svg class="i"><use href="#i-apps_list"/></svg></button>
+    </aside>
+    <main class="main" id="main">
+      <div class="busy" id="busy"><i></i><i></i><i></i><i></i><i></i></div>
+      <section class="view on" id="v-home">
+        <div class="dash">
+          <div class="hero"><h2 id="hero-co">Contoso Mobility Group A/S</h2></div>
+          <div class="dashgrid">
+            <div class="dleft">
+              <label class="people"><svg class="i16"><use href="#i-search"/></svg><input placeholder="Search people ..." aria-label="Search people"></label>
+              <div class="cal" id="cal"></div>
+              <div class="wi" id="wi">
+                <button class="wih" aria-expanded="true"><span>Work items assigned to me</span><svg class="i16"><use href="#i-chevron_up"/></svg></button>
+                <p>Work items will be displayed here after they are assigned to you.</p>
+              </div>
+            </div>
+            <div class="ws">
+              <h3>APPS</h3>
+{{TILES}}
+              <h3>WORKSPACES</h3>
+{{TILES_WS}}
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="view" id="v-page"></section>
+      <div class="navscrim" id="navscrim"></div>
+      <div class="navpane" id="navpane"></div>
+      <div class="flyout" id="flyout"></div>
+    </main>
+    <aside class="rrail" aria-label="Page options">
+      <button class="rbtn" aria-label="Filters"><svg class="i"><use href="#i-filter"/></svg></button>
+      <button class="rbtn" aria-label="Related information"><svg class="i"><use href="#i-info"/></svg></button>
+    </aside>
+  </div>
+</div>
+</div>
+<div class="ce" id="ce" hidden></div>
+<div id="gd-root"></div>
